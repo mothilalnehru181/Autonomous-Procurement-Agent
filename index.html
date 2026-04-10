@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedCore India — Autonomous Procurement Agent</title>
+  <meta name="description" content="AI-powered autonomous procurement agent for MedCore India pharma manufacturer. Algorand blockchain-secured purchase orders, vendor management, and inventory automation." />
+  <meta name="theme-color" content="#0a0f1e" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Algorand SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/algosdk@2.7.0/dist/browser/algosdk.min.js"></script>
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/dashboard.css" />
+  <link rel="stylesheet" href="styles/components.css" />
+  <link rel="stylesheet" href="styles/modals.css" />
+</head>
+<body>
+  <!-- Particle Canvas Background -->
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- Main App Shell -->
+  <div id="app">
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M18 2L33 10V26L18 34L3 26V10L18 2Z" fill="url(#logoGrad)" opacity="0.9"/>
+            <path d="M18 8L27 13V23L18 28L9 23V13L18 8Z" fill="none" stroke="white" stroke-width="1.5"/>
+            <circle cx="18" cy="18" r="4" fill="white" opacity="0.9"/>
+            <path d="M18 10V14M18 22V26M10 18H14M22 18H26" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="logoGrad" x1="3" y1="2" x2="33" y2="34" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#00d4ff"/>
+                <stop offset="1" stop-color="#7c3aed"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">MedCore</span>
+          <span class="brand-subtitle">Procurement AI</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="#" class="nav-item active" data-tab="overview" id="nav-overview">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
+          <span>Overview</span>
+          <span class="nav-badge" id="alert-badge">0</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="inventory" id="nav-inventory">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h14M5 12h14M5 16h14"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg>
+          <span>Inventory</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="vendors" id="nav-vendors">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Vendors</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="orders" id="nav-orders">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+          <span>Purchase Orders</span>
+          <span class="nav-badge pending-badge" id="pending-badge">0</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="agent" id="nav-agent">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><path d="M12 4V2M12 14v2"/><path d="M8.5 5.5L7 4M15.5 5.5L17 4"/></svg>
+          <span>Agent Console</span>
+          <div class="agent-pulse" id="agent-pulse"></div>
+        </a>
+        <a href="#" class="nav-item" data-tab="blockchain" id="nav-blockchain">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="6" height="10" rx="1"/><rect x="9" y="4" width="6" height="16" rx="1"/><rect x="16" y="9" width="6" height="8" rx="1"/><path d="M8 12h1M15 12h1"/></svg>
+          <span>Blockchain</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="analytics" id="nav-analytics">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Analytics</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="agent-status-widget" id="agent-status-sidebar">
+          <div class="status-dot running" id="agent-dot"></div>
+          <div>
+            <div class="status-label">Agent Status</div>
+            <div class="status-value" id="agent-status-text">Running</div>
+          </div>
+        </div>
+        <div class="wallet-mini" id="wallet-mini">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 12h.01"/></svg>
+          <span id="wallet-short">Not Connected</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main id="main-content">
+
+      <!-- Top Header -->
+      <header id="top-header">
+        <div class="header-left">
+          <button class="hamburger" id="hamburger">☰</button>
+          <div class="breadcrumb" id="breadcrumb">Overview</div>
+        </div>
+        <div class="header-right">
+          <div class="search-bar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input type="text" id="global-search" placeholder="Search inventory, vendors, orders..." />
+          </div>
+          <div class="header-time" id="header-time"></div>
+          <button class="btn-connect-wallet" id="connect-wallet-btn" onclick="connectWallet()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 12h.01"/></svg>
+            Connect Wallet
+          </button>
+          <div class="notification-bell" onclick="toggleNotifications()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-dot" id="notif-dot"></span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Notification Panel -->
+      <div id="notification-panel" class="notification-panel hidden">
+        <div class="notif-header">
+          <span>Notifications</span>
+          <button onclick="clearNotifications()">Clear all</button>
+        </div>
+        <div id="notif-list"></div>
+      </div>
+
+      <!-- ==================== TAB: OVERVIEW ==================== -->
+      <section class="tab-content active" id="tab-overview">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Procurement Overview</h1>
+            <p class="page-subtitle">MedCore India · Mumbai Operations · April 2026</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn-primary" onclick="triggerAgentScan()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+              Run Agent Scan
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card" id="kpi-savings">
+            <div class="kpi-icon savings-icon">₹</div>
+            <div class="kpi-content">
+              <div class="kpi-value" id="kpi-savings-val">₹0</div>
+              <div class="kpi-label">Monthly Savings vs Manual</div>
+              <div class="kpi-trend up">↑ 38% efficiency gain</div>
+            </div>
+          </div>
+          <div class="kpi-card" id="kpi-orders">
+            <div class="kpi-icon orders-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div class="kpi-content">
+              <div class="kpi-value" id="kpi-orders-val">0</div>
+              <div class="kpi-label">Auto-POs This Month</div>
+              <div class="kpi-trend up" id="kpi-orders-trend">↑ 0 pending approval</div>
+            </div>
+          </div>
+          <div class="kpi-card" id="kpi-stockouts">
+            <div class="kpi-icon stock-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <div class="kpi-content">
+              <div class="kpi-value" id="kpi-stockout-val">0</div>
+              <div class="kpi-label">Stockout Risks</div>
+              <div class="kpi-trend" id="kpi-stock-trend">items below threshold</div>
+            </div>
+          </div>
+          <div class="kpi-card" id="kpi-vendors">
+            <div class="kpi-icon vendor-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <div class="kpi-content">
+              <div class="kpi-value">12</div>
+              <div class="kpi-label">Active Vendors</div>
+              <div class="kpi-trend up">↑ 4.7 avg rating</div>
+            </div>
+          </div>
+          <div class="kpi-card" id="kpi-blockchain">
+            <div class="kpi-icon chain-icon">⛓️</div>
+            <div class="kpi-content">
+              <div class="kpi-value" id="kpi-chain-val">0</div>
+              <div class="kpi-label">On-Chain Confirmations</div>
+              <div class="kpi-trend up">Algorand Testnet</div>
+            </div>
+          </div>
+          <div class="kpi-card" id="kpi-time">
+            <div class="kpi-icon time-icon">⏱️</div>
+            <div class="kpi-content">
+              <div class="kpi-value">96%</div>
+              <div class="kpi-label">Time Saved</div>
+              <div class="kpi-trend up">↑ 2 days → 45 min</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="charts-row">
+          <div class="chart-card wide">
+            <div class="chart-header">
+              <span class="chart-title">Monthly Spend by Category</span>
+              <div class="chart-legend" id="spend-legend"></div>
+            </div>
+            <canvas id="spendChart" height="200"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">Inventory Health</span>
+            </div>
+            <canvas id="inventoryDonut" height="200"></canvas>
+          </div>
+        </div>
+
+        <!-- Activity Feed + Recent Orders -->
+        <div class="bottom-row">
+          <div class="activity-feed">
+            <div class="section-header">
+              <span class="section-title">🤖 Agent Activity Feed</span>
+              <span class="live-badge">LIVE</span>
+            </div>
+            <div id="activity-feed-list"></div>
+          </div>
+          <div class="recent-orders-widget">
+            <div class="section-header">
+              <span class="section-title">Recent Purchase Orders</span>
+              <a href="#" class="view-all" onclick="switchTab('orders')">View all →</a>
+            </div>
+            <div id="recent-orders-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: INVENTORY ==================== -->
+      <section class="tab-content" id="tab-inventory">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Inventory Management</h1>
+            <p class="page-subtitle">30 items across 3 categories — real-time monitoring</p>
+          </div>
+          <div class="header-actions">
+            <div class="filter-group">
+              <select id="inv-category-filter" onchange="renderInventoryTable()">
+                <option value="">All Categories</option>
+                <option value="Chemicals">Chemicals</option>
+                <option value="Packaging">Packaging</option>
+                <option value="Lab Supplies">Lab Supplies</option>
+              </select>
+              <select id="inv-status-filter" onchange="renderInventoryTable()">
+                <option value="">All Status</option>
+                <option value="critical">Critical</option>
+                <option value="low">Low</option>
+                <option value="normal">Normal</option>
+                <option value="overstock">Overstock</option>
+              </select>
+            </div>
+            <button class="btn-primary" onclick="openAdjustStockModal()">+ Adjust Stock</button>
+          </div>
+        </div>
+
+        <div class="inventory-stats-bar">
+          <div class="inv-stat"><span id="inv-critical-count">0</span><small>Critical</small></div>
+          <div class="inv-stat"><span id="inv-low-count">0</span><small>Low Stock</small></div>
+          <div class="inv-stat"><span id="inv-normal-count">0</span><small>Normal</small></div>
+          <div class="inv-stat"><span id="inv-overstock-count">0</span><small>Overstock</small></div>
+          <div class="inv-stat"><span id="inv-total-value">₹0</span><small>Total Value</small></div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table" id="inventory-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Category</th>
+                <th>SKU</th>
+                <th>Current Stock</th>
+                <th>Reorder Point</th>
+                <th>Unit</th>
+                <th>Unit Price</th>
+                <th>Status</th>
+                <th>Vendor</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: VENDORS ==================== -->
+      <section class="tab-content" id="tab-vendors">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Vendor Network</h1>
+            <p class="page-subtitle">12 certified pharmaceutical suppliers — scored & ranked by AI</p>
+          </div>
+          <div class="header-actions">
+            <input type="text" class="search-input" id="vendor-search" placeholder="Search vendors..." oninput="renderVendors()" />
+          </div>
+        </div>
+        <div class="vendor-grid" id="vendor-grid"></div>
+      </section>
+
+      <!-- ==================== TAB: ORDERS ==================== -->
+      <section class="tab-content" id="tab-orders">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Purchase Orders</h1>
+            <p class="page-subtitle">AI-generated & blockchain-anchored procurement records</p>
+          </div>
+          <div class="header-actions">
+            <div class="filter-group">
+              <select id="po-status-filter" onchange="renderOrders()">
+                <option value="">All Status</option>
+                <option value="Draft">Draft</option>
+                <option value="Pending Approval">Pending Approval</option>
+                <option value="Approved">Approved</option>
+                <option value="Blockchain Confirmed">Blockchain Confirmed</option>
+                <option value="Delivered">Delivered</option>
+              </select>
+            </div>
+            <button class="btn-primary" onclick="openCreatePOModal()">+ Create PO</button>
+          </div>
+        </div>
+
+        <div id="orders-list"></div>
+      </section>
+
+      <!-- ==================== TAB: AGENT CONSOLE ==================== -->
+      <section class="tab-content" id="tab-agent">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Agent Console</h1>
+            <p class="page-subtitle">Autonomous procurement engine — real-time decision logs</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn-secondary" onclick="toggleAgent()" id="agent-toggle-btn">Pause Agent</button>
+            <button class="btn-primary" onclick="triggerAgentScan()">Run Now</button>
+          </div>
+        </div>
+
+        <div class="agent-console-grid">
+          <div class="console-panel">
+            <div class="console-header">
+              <span class="console-title">Live Decision Log</span>
+              <div class="console-controls">
+                <div class="agent-pulse-large" id="agent-pulse-large"></div>
+                <span id="agent-running-label">AGENT RUNNING</span>
+              </div>
+            </div>
+            <div class="console-log" id="console-log">
+              <div class="log-entry system">
+                <span class="log-time">System</span>
+                <span class="log-msg">MedCore Procurement Agent initialized. Monitoring 30 items across 3 categories...</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="agent-config-panel">
+            <div class="config-section">
+              <h3>Agent Configuration</h3>
+              <div class="config-item">
+                <label>Scan Interval</label>
+                <select id="scan-interval">
+                  <option value="30000">Every 30 seconds</option>
+                  <option value="60000">Every 1 minute</option>
+                  <option value="300000">Every 5 minutes</option>
+                </select>
+              </div>
+              <div class="config-item">
+                <label>Auto-Approve Threshold</label>
+                <div class="config-input-group">
+                  <span class="prefix">₹</span>
+                  <input type="number" id="auto-approve-threshold" value="50000" />
+                </div>
+              </div>
+              <div class="config-item">
+                <label>Vendor Selection</label>
+                <select id="vendor-selection-algo">
+                  <option value="score">Best Score (Price × Lead Time)</option>
+                  <option value="price">Lowest Price</option>
+                  <option value="rating">Highest Rating</option>
+                  <option value="leadtime">Shortest Lead Time</option>
+                </select>
+              </div>
+              <div class="config-item">
+                <label>EOQ Safety Factor</label>
+                <input type="range" id="safety-factor" min="1" max="2" step="0.1" value="1.2" oninput="document.getElementById('safety-val').textContent = this.value" />
+                <span id="safety-val">1.2x</span>
+              </div>
+            </div>
+
+            <div class="config-section">
+              <h3>Agent Statistics</h3>
+              <div class="stat-row"><span>Total Scans Run</span><strong id="stat-scans">0</strong></div>
+              <div class="stat-row"><span>POs Auto-Created</span><strong id="stat-pos">0</strong></div>
+              <div class="stat-row"><span>Items Monitored</span><strong id="stat-items">30</strong></div>
+              <div class="stat-row"><span>Alerts Generated</span><strong id="stat-alerts">0</strong></div>
+              <div class="stat-row"><span>Amount Processed</span><strong id="stat-amount">₹0</strong></div>
+              <div class="stat-row"><span>Last Scan</span><strong id="stat-last-scan">Never</strong></div>
+            </div>
+
+            <div class="config-section">
+              <h3>Reorder Rules</h3>
+              <div class="rule-list" id="rule-list">
+                <div class="rule-item">
+                  <span class="rule-icon">🔴</span>
+                  <div>
+                    <strong>Critical (&lt;30% of threshold)</strong>
+                    <p>Immediate reorder, bypass approval, express shipping</p>
+                  </div>
+                </div>
+                <div class="rule-item">
+                  <span class="rule-icon">🟡</span>
+                  <div>
+                    <strong>Low (at reorder point)</strong>
+                    <p>Normal reorder, standard approval workflow</p>
+                  </div>
+                </div>
+                <div class="rule-item">
+                  <span class="rule-icon">🟢</span>
+                  <div>
+                    <strong>Normal (above threshold)</strong>
+                    <p>No action — monitor only</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: BLOCKCHAIN ==================== -->
+      <section class="tab-content" id="tab-blockchain">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Blockchain Ledger</h1>
+            <p class="page-subtitle">Algorand Testnet — immutable procurement records</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn-primary" id="connect-wallet-main" onclick="connectWallet()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 12h.01"/></svg>
+              Connect Algorand Wallet
+            </button>
+          </div>
+        </div>
+
+        <!-- Wallet Status Card -->
+        <div class="wallet-card" id="wallet-card">
+          <div class="wallet-card-header">
+            <div class="algo-logo">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 19h20L12 2zm0 4l7 13H5l7-13z"/></svg>
+            </div>
+            <div>
+              <div class="wallet-network">Algorand Testnet</div>
+              <div class="wallet-address" id="wallet-address-display">Not connected — Demo mode active</div>
+            </div>
+            <div class="wallet-balance-display">
+              <div class="balance-label">ALGO Balance</div>
+              <div class="balance-val" id="algo-balance">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Blockchain Stats -->
+        <div class="chain-stats">
+          <div class="chain-stat-card">
+            <div class="chain-stat-val" id="chain-anchored">0</div>
+            <div class="chain-stat-label">POs Anchored</div>
+          </div>
+          <div class="chain-stat-card">
+            <div class="chain-stat-val" id="chain-confirmed">0</div>
+            <div class="chain-stat-label">Confirmed TXs</div>
+          </div>
+          <div class="chain-stat-card">
+            <div class="chain-stat-val" id="chain-pending">0</div>
+            <div class="chain-stat-label">Pending</div>
+          </div>
+          <div class="chain-stat-card">
+            <div class="chain-stat-val" id="chain-value">₹0</div>
+            <div class="chain-stat-label">Total Value Settled</div>
+          </div>
+        </div>
+
+        <!-- Transaction Table -->
+        <div class="table-container">
+          <div class="section-header" style="padding: 1rem 1.5rem;">
+            <span class="section-title">Transaction History</span>
+            <button class="btn-secondary small" onclick="anchorDemoTx()">+ Anchor Demo PO</button>
+          </div>
+          <table class="data-table" id="tx-table">
+            <thead>
+              <tr>
+                <th>TX ID</th>
+                <th>PO Number</th>
+                <th>Vendor</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Block</th>
+                <th>Timestamp</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tx-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: ANALYTICS ==================== -->
+      <section class="tab-content" id="tab-analytics">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Analytics & Insights</h1>
+            <p class="page-subtitle">AI-driven procurement intelligence for MedCore India</p>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="analytics-card wide">
+            <div class="chart-header"><span class="chart-title">Spend Trend — Last 6 Months</span></div>
+            <canvas id="trendChart" height="180"></canvas>
+          </div>
+          <div class="analytics-card">
+            <div class="chart-header"><span class="chart-title">Vendor Performance</span></div>
+            <canvas id="vendorRadar" height="250"></canvas>
+          </div>
+          <div class="analytics-card wide">
+            <div class="chart-header"><span class="chart-title">Category Spend Breakdown</span></div>
+            <canvas id="categoryBar" height="180"></canvas>
+          </div>
+          <div class="analytics-card">
+            <div class="chart-header"><span class="chart-title">Order Lead Times (Days)</span></div>
+            <canvas id="leadTimeChart" height="250"></canvas>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- PO Detail Modal -->
+  <div class="modal-overlay" id="po-modal" onclick="closeModal('po-modal')">
+    <div class="modal large" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 id="po-modal-title">Purchase Order</h2>
+        <button class="modal-close" onclick="closeModal('po-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="po-modal-body"></div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('po-modal')">Close</button>
+        <button class="btn-warning" id="po-approve-btn" style="display:none">Approve PO</button>
+        <button class="btn-primary" id="po-anchor-btn">⛓️ Anchor to Algorand</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stock Adjust Modal -->
+  <div class="modal-overlay" id="stock-modal" onclick="closeModal('stock-modal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Adjust Stock Level</h2>
+        <button class="modal-close" onclick="closeModal('stock-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Select Item</label>
+          <select id="adjust-item-select"></select>
+        </div>
+        <div class="form-group">
+          <label>New Quantity</label>
+          <input type="number" id="adjust-qty" placeholder="Enter quantity" />
+        </div>
+        <div class="form-group">
+          <label>Adjustment Reason</label>
+          <select id="adjust-reason">
+            <option>Physical Count</option>
+            <option>Damaged Goods</option>
+            <option>Supplier Delivery</option>
+            <option>Production Use</option>
+            <option>QC Rejection</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('stock-modal')">Cancel</button>
+        <button class="btn-primary" onclick="applyStockAdjust()">Apply Adjustment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wallet Connect Modal -->
+  <div class="modal-overlay" id="wallet-modal" onclick="closeModal('wallet-modal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Connect Algorand Wallet</h2>
+        <button class="modal-close" onclick="closeModal('wallet-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-sec); margin-bottom: 1.5rem;">Connect your Algorand wallet to anchor purchase orders on-chain and enable trustless vendor payments.</p>
+        <div class="wallet-options">
+          <button class="wallet-option" onclick="connectDemoWallet()">
+            <div class="wallet-opt-icon">🔗</div>
+            <div><strong>Demo Wallet</strong><br/><small>Use simulated testnet account</small></div>
+          </button>
+          <button class="wallet-option" onclick="showToast('Pera Wallet requires mobile app — using demo mode', 'info')">
+            <div class="wallet-opt-icon">📱</div>
+            <div><strong>Pera Wallet</strong><br/><small>Connect via mobile WalletConnect</small></div>
+          </button>
+          <button class="wallet-option" onclick="showToast('MyAlgo requires browser extension — using demo mode', 'info')">
+            <div class="wallet-opt-icon">💼</div>
+            <div><strong>MyAlgo</strong><br/><small>Connect via browser extension</small></div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/algorand.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="js/vendors.js"></script>
+  <script src="js/orders.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/agent.js"></script>
+  <script src="js/api-client.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

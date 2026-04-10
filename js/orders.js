@@ -1,0 +1,243 @@
+/**
+ * orders.js — Purchase Order list, detail modal, approval, blockchain anchoring
+ */
+
+/* ──────────────────────────────────────── RENDER ORDERS ─────── */
+window.renderOrders = function() {
+  const container = document.getElementById('orders-list');
+  const statFilter = document.getElementById('po-status-filter')?.value || '';
+
+  let orders = window.ordersData;
+  if (statFilter) orders = orders.filter(o => o.status === statFilter);
+
+  if (!orders.length) {
+    container.innerHTML = '<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><p>No purchase orders found</p></div>';
+    return;
+  }
+
+  container.innerHTML = orders.map(po => {
+    const vendor = getVendor(po.vendorId);
+    const cls    = statusClass(po.status);
+    const chainBadge = po.txHash
+      ? `<div class="po-chain-badge">⛓️ On-Chain — Block #${po.blockNum}</div>`
+      : po.status === 'Pending Approval' || po.status === 'Approved'
+        ? `<div class="po-chain-badge pending-chain">⏳ Awaiting blockchain anchor</div>`
+        : '';
+
+    const agentTag = po.agentGenerated
+      ? `<span style="font-size:10px;background:var(--violet-dim);color:var(--violet);border:1px solid rgba(124,58,237,0.3);padding:2px 7px;border-radius:99px;margin-left:8px">🤖 AI</span>`
+      : '';
+
+    return `
+      <div class="po-card" onclick="openPODetail('${po.id}')">
+        <div class="po-card-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:4px">
+              <span class="po-id">${po.id}</span>${agentTag}
+            </div>
+            <div class="po-meta">${fmtTime(po.createdAt)} &nbsp;·&nbsp; ${vendor.name} &nbsp;·&nbsp; ${po.items.length} line item${po.items.length > 1 ? 's' : ''}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+            <span class="badge ${cls}">${po.status}</span>
+            <span style="font-size:18px;font-weight:800;color:var(--cyan)">${fmtINR(po.totalAmount)}</span>
+          </div>
+        </div>
+
+        <div class="po-body">
+          <div class="po-field">
+            <div class="po-field-label">Priority</div>
+            <div class="po-field-value" style="color:${po.priority === 'Critical' ? 'var(--rose)' : po.priority === 'High' ? 'var(--amber)' : 'var(--text-primary)'}">${po.priority}</div>
+          </div>
+          <div class="po-field">
+            <div class="po-field-label">Delivery</div>
+            <div class="po-field-value">${fmtDate(po.deliveryDate)}</div>
+          </div>
+          <div class="po-field">
+            <div class="po-field-label">Lead Time</div>
+            <div class="po-field-value">${getVendor(po.vendorId).leadTime} days</div>
+          </div>
+          <div class="po-field">
+            <div class="po-field-label">Items</div>
+            <div class="po-field-value">${po.items.map(i => i.name.split(' ').slice(0,2).join(' ')).join(', ')}</div>
+          </div>
+        </div>
+        ${chainBadge}
+      </div>
+    `;
+  }).join('');
+
+  // Update pending badge
+  const pending = window.ordersData.filter(o => o.status === 'Pending Approval').length;
+  const badge   = document.getElementById('pending-badge');
+  if (badge) badge.textContent = pending;
+};
+
+/* ──────────────────────────────────────── PO DETAIL MODAL ─────── */
+window.openPODetail = function(poId) {
+  const po     = window.ordersData.find(o => o.id === poId);
+  if (!po) return;
+  const vendor  = getVendor(po.vendorId);
+  const cls     = statusClass(po.status);
+  const isPending = po.status === 'Pending Approval';
+
+  document.getElementById('po-modal-title').textContent = po.id;
+  document.getElementById('po-modal-body').innerHTML = `
+    <div class="po-detail-grid">
+      <div class="po-detail-field"><div class="po-detail-label">Status</div><div class="po-detail-val"><span class="badge ${cls}">${po.status}</span></div></div>
+      <div class="po-detail-field"><div class="po-detail-label">Priority</div><div class="po-detail-val" style="color:${po.priority==='Critical'?'var(--rose)':po.priority==='High'?'var(--amber)':'var(--text-primary)'}">${po.priority}</div></div>
+      <div class="po-detail-field"><div class="po-detail-label">Vendor</div><div class="po-detail-val">${vendor.name}</div></div>
+      <div class="po-detail-field"><div class="po-detail-label">Location</div><div class="po-detail-val">${vendor.location}</div></div>
+      <div class="po-detail-field"><div class="po-detail-label">Created</div><div class="po-detail-val">${fmtDate(po.createdAt)} ${new Date(po.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div></div>
+      <div class="po-detail-field"><div class="po-detail-label">Expected Delivery</div><div class="po-detail-val">${fmtDate(po.deliveryDate)}</div></div>
+      <div class="po-detail-field"><div class="po-detail-label">Generated By</div><div class="po-detail-val">${po.agentGenerated ? '🤖 AI Agent' : '👤 Manual'}</div></div>
+      <div class="po-detail-field"><div class="po-detail-label">Total Amount</div><div class="po-detail-val" style="font-size:18px;color:var(--cyan)">${fmtINR(po.totalAmount)}</div></div>
+    </div>
+
+    <div class="po-detail-section">
+      <strong style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px">Line Items</strong>
+      <table class="po-items-table">
+        <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Unit Price</th><th>Total</th></tr></thead>
+        <tbody>
+          ${po.items.map(item => `
+            <tr>
+              <td style="color:var(--text-primary);font-weight:500">${item.name}</td>
+              <td>${item.qty.toLocaleString()}</td>
+              <td>${item.unit}</td>
+              <td>${fmtINR(item.unitPrice)}</td>
+              <td style="font-weight:700;color:var(--cyan)">${fmtINR(item.qty * item.unitPrice)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    ${po.notes ? `<div class="po-detail-section"><strong style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px">Notes</strong><p style="color:var(--text-secondary);font-size:13px;margin-top:8px;line-height:1.5">${po.notes}</p></div>` : ''}
+
+    ${po.txHash ? `
+      <div class="po-detail-section">
+        <strong style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px">Blockchain Record</strong>
+        <div style="margin-top:8px">
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Transaction Hash</div>
+          <div class="hash-display">${po.txHash}</div>
+          <div style="font-size:12px;color:var(--emerald);margin-top:8px">✅ Confirmed on Algorand Testnet — Block #${po.blockNum}</div>
+        </div>
+      </div>
+    ` : ''}
+  `;
+
+  const approveBtn = document.getElementById('po-approve-btn');
+  const anchorBtn  = document.getElementById('po-anchor-btn');
+
+  approveBtn.style.display = isPending ? 'inline-flex' : 'none';
+  approveBtn.textContent   = '✅ Approve PO';
+  approveBtn.onclick       = () => _approvePO(poId);
+
+  if (po.txHash) {
+    anchorBtn.textContent = '🔍 View on Explorer';
+    anchorBtn.onclick = () => window.open(`https://testnet.algoexplorer.io/tx/${po.txHash}`, '_blank');
+  } else if (po.status === 'Draft' || po.status === 'Pending Approval') {
+    anchorBtn.textContent = '⛓️ Anchor to Algorand';
+    anchorBtn.onclick = async () => { closeModal('po-modal'); await anchorPO(poId); openPODetail(poId); };
+  } else if (po.status === 'Approved') {
+    anchorBtn.textContent = '⛓️ Anchor to Algorand';
+    anchorBtn.onclick = async () => { closeModal('po-modal'); await anchorPO(poId); openPODetail(poId); };
+  } else {
+    anchorBtn.style.display = 'none';
+  }
+
+  openModal('po-modal');
+};
+
+/* ──────────────────────────────────────── APPROVE PO ─────────── */
+function _approvePO(poId) {
+  const po = window.ordersData.find(o => o.id === poId);
+  if (!po || po.status !== 'Pending Approval') return;
+
+  po.status = 'Approved';
+  closeModal('po-modal');
+  showToast(`✅ PO ${poId} approved — ready for blockchain anchoring`, 'success');
+  addConsoleLog(`✅ PO ${poId} manually approved by procurement manager`, 'success');
+  addNotification('✅', `PO <strong>${poId}</strong> approved — ${fmtINR(po.totalAmount)}`, 'success');
+  renderOrders();
+  updateDashboardKPIs();
+}
+
+/* ──────────────────────────────────────── CREATE PO MODAL ────── */
+window.openCreatePOModal = function() {
+  const vendorOpts = window.vendorData.map(v => `<option value="${v.id}">${v.name} (${v.location})</option>`).join('');
+  const itemOpts   = window.inventoryData.map(i => `<option value="${i.id}">${i.name} [${i.sku}]</option>`).join('');
+
+  document.getElementById('po-modal-title').textContent = 'Create Purchase Order';
+  document.getElementById('po-modal-body').innerHTML = `
+    <div class="po-create-grid">
+      <div class="form-group">
+        <label>Vendor</label>
+        <select id="cpo-vendor">${vendorOpts}</select>
+      </div>
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="cpo-priority">
+          <option>Normal</option><option>Medium</option><option>High</option><option>Critical</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Item</label>
+        <select id="cpo-item">${itemOpts}</select>
+      </div>
+      <div class="form-group">
+        <label>Quantity</label>
+        <input type="number" id="cpo-qty" value="100" min="1">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Notes</label>
+      <textarea id="cpo-notes" placeholder="Add any special instructions..."></textarea>
+    </div>
+  `;
+
+  const approveBtn = document.getElementById('po-approve-btn');
+  const anchorBtn  = document.getElementById('po-anchor-btn');
+  approveBtn.style.display = 'none';
+  anchorBtn.textContent    = '📄 Create PO';
+  anchorBtn.style.display  = 'inline-flex';
+  anchorBtn.onclick = _submitCreatePO;
+  openModal('po-modal');
+};
+
+function _submitCreatePO() {
+  const vendorId = document.getElementById('cpo-vendor')?.value;
+  const itemId   = document.getElementById('cpo-item')?.value;
+  const qty      = parseInt(document.getElementById('cpo-qty')?.value || 0);
+  const priority = document.getElementById('cpo-priority')?.value || 'Normal';
+  const notes    = document.getElementById('cpo-notes')?.value || '';
+
+  if (!vendorId || !itemId || !qty) { showToast('Please fill in all fields', 'warning'); return; }
+
+  const item   = window.inventoryData.find(i => i.id === itemId);
+  const vendor = window.vendorData.find(v => v.id === vendorId);
+
+  const po = {
+    id:             genPoId(),
+    createdAt:      new Date(),
+    vendorId,
+    status:         'Pending Approval',
+    items:          [{ itemId, name: item.name, qty, unit: item.unit, unitPrice: item.unitPrice }],
+    totalAmount:    qty * item.unitPrice,
+    agentGenerated: false,
+    priority,
+    notes,
+    txHash:         null,
+    blockNum:       null,
+    deliveryDate:   new Date(Date.now() + vendor.leadTime * 86400000),
+  };
+
+  window.ordersData.unshift(po);
+  closeModal('po-modal');
+  showToast(`✅ PO ${po.id} created — ${fmtINR(po.totalAmount)}`, 'success');
+  addConsoleLog(`📄 Manual PO created: ${po.id} — ${item.name} (qty ${qty})`, 'info');
+  addNotification('📄', `New PO: <strong>${po.id}</strong> — ${vendor.name}`, 'info');
+  renderOrders();
+  updateDashboardKPIs();
+}
+
+console.log('[MedCore] Orders module loaded');
